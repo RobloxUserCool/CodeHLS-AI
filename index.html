@@ -1,1 +1,1850 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#000000">
+<title>CodeHLS</title>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #0d0d0d;
+    --panel2: #1a1a1a;
+    --panel3: #262626;
+    --text: #f2f2f2;
+    --muted: #8a8a8a;
+    --accent: #ffffff;
+    --accent-text: #000000;
+    --user: #2a2a2a;
+    --code-bg: #080808;
+    --border: #2b2b2b;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  body {
+    display: flex; flex-direction: column; position: relative;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+    position: relative; z-index: 2;
+  }
+  .title {
+    flex: 1; min-width: 0; font-size: 15px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .icon-btn {
+    border: 0; background: var(--panel2); color: var(--text);
+    width: 36px; height: 36px; border-radius: 10px; cursor: pointer;
+    display: grid; place-items: center; padding: 0; flex-shrink: 0;
+  }
+
+  #chat {
+    flex: 1; overflow-y: auto; padding: 14px 12px 124px;
+    display: flex; flex-direction: column; gap: 14px;
+    scroll-behavior: smooth;
+  }
+  .empty {
+    margin: auto; text-align: center; color: var(--muted); padding: 30px 16px;
+  }
+  .empty h2 { color: var(--text); font-size: 20px; margin: 0 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    padding: 8px 12px; border-radius: 20px; font-size: 14px; cursor: pointer;
+  }
+
+  .msg { max-width: 92%; display: flex; flex-direction: column; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.bot { align-self: flex-start; width: 92%; }
+  .bubble {
+    padding: 10px 13px; border-radius: 16px; line-height: 1.5; font-size: 15px;
+    word-wrap: break-word; overflow-wrap: anywhere; white-space: pre-wrap;
+  }
+  .msg.user .bubble { background: var(--user); color: var(--text); border-bottom-right-radius: 4px; }
+  .msg.bot .bubble { background: var(--panel); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .msg.error .bubble { border-color: var(--danger); color: var(--danger); }
+
+  .atts { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; margin-bottom: 6px; max-width: 100%; }
+  .att-img { max-width: 220px; max-height: 220px; border-radius: 14px; border: 1px solid var(--border); display: block; }
+  .att-file {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
+    font-size: 13px; color: var(--text); max-width: 100%;
+  }
+  .att-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .bubble code {
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px;
+    background: var(--panel3); padding: 1px 5px; border-radius: 5px;
+  }
+  .codeblock {
+    margin: 8px 0; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border); background: var(--code-bg); width: 100%;
+  }
+  .codebar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 10px; background: var(--panel2); font-size: 12px; color: var(--muted);
+  }
+  .act, .copybtn {
+    border: 0; background: transparent; color: var(--muted); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0;
+  }
+  .copybtn {
+    background: var(--accent); color: var(--accent-text);
+    border-radius: 6px; padding: 4px 8px; font-size: 12px;
+  }
+  .copybtn svg.i { width: 14px; height: 14px; }
+  .codeblock pre {
+    margin: 0; padding: 10px; overflow-x: auto; white-space: pre;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45;
+    color: #d8d8d8;
+  }
+  .kw { color: #ffffff; font-weight: 600; } .str { color: #bdbdbd; } .com { color: #6a6a6a; font-style: italic; }
+  .num { color: #e0e0e0; } .fn { color: #ffffff; text-decoration: underline; text-decoration-color: #555; }
+
+  .actions { display: flex; gap: 4px; margin-top: 6px; padding-left: 2px; }
+  .act { width: 32px; height: 32px; border-radius: 8px; }
+  .act:active { background: var(--panel3); }
+  .act.on { color: var(--accent); background: var(--panel3); }
+  .act svg.i { width: 17px; height: 17px; }
+
+  .bubble a { color: #ffffff; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; word-break: break-all; }
+  .fcards { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; width: 100%; }
+  .fcard { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--code-bg); }
+  .fprev iframe { display: block; width: 100%; height: 180px; border: 0; background: #fff; }
+  .fpre { margin: 0; padding: 10px; max-height: 180px; overflow: hidden; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.4; color: #d8d8d8; white-space: pre; }
+  .fbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel2); border-top: 1px solid var(--border); }
+  .fname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+  .fname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .flink { color: #ffffff; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .mini.txt { width: auto; padding: 0 8px; font-size: 12px; }
+  .typing { color: var(--muted); font-size: 14px; padding: 4px 2px; }
+  .typing span { animation: blink 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100% { opacity: .2 } 40% { opacity: 1 } }
+
+  /* ===== Нижняя панель (liquid glass) ===== */
+  footer {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to top, #000 60%, rgba(0,0,0,0));
+    pointer-events: none;
+  }
+  .pending {
+    pointer-events: auto;
+    display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 10px;
+  }
+  .pending:empty { display: none; }
+  .pend {
+    position: relative; flex-shrink: 0; border-radius: 14px;
+    background: rgba(40,40,42,.7); border: 1px solid rgba(255,255,255,.14);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 6px 14px rgba(0,0,0,.6);
+    display: flex; align-items: center; gap: 6px; padding: 4px;
+  }
+  .pend img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; display: block; }
+  .pend .pname { font-size: 12px; color: var(--text); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px 0 4px; }
+  .pend .pdel {
+    position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%;
+    border: 0; background: #e6e6e6; color: #000; cursor: pointer; padding: 0;
+    display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.6);
+  }
+
+  .attach-wrap { position: relative; pointer-events: auto; }
+  .attach-menu {
+    position: absolute; left: 0; bottom: calc(100% + 10px);
+    min-width: 170px; padding: 6px; border-radius: 18px;
+    background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.03)), rgba(30,30,32,.92);
+    -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    border: 1px solid rgba(255,255,255,.14);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 14px 30px rgba(0,0,0,.7);
+    display: none;
+  }
+  .attach-menu.open { display: block; }
+  .attach-menu button {
+    width: 100%; display: flex; align-items: center; gap: 10px;
+    border: 0; background: transparent; color: var(--text); font-size: 15px;
+    padding: 11px 10px; border-radius: 12px; cursor: pointer; text-align: left;
+  }
+  .attach-menu button:active { background: rgba(255,255,255,.08); }
+  .attach-menu button svg.i { width: 18px; height: 18px; }
+  .plusbtn {
+    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; cursor: pointer;
+    display: grid; place-items: center; padding: 0; color: var(--text);
+    background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.04) 60%, rgba(255,255,255,.1)), rgba(50,50,52,.6);
+    border: 1px solid rgba(255,255,255,.16);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.35), inset 0 -1px 2px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.55);
+    transition: transform .2s ease;
+  }
+  .plusbtn.open { transform: rotate(45deg); }
+  .plusbtn:active { transform: scale(.95); }
+  .plusbtn svg.i { width: 20px; height: 20px; }
+
+  .glass {
+    pointer-events: auto;
+    position: relative;
+    display: flex; align-items: flex-end; gap: 8px;
+    padding: 6px 6px 6px 6px;
+    border-radius: 28px;
+    background:
+      linear-gradient(160deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 38%, rgba(255,255,255,.02) 62%, rgba(255,255,255,.10) 100%),
+      rgba(40,40,42,.55);
+    -webkit-backdrop-filter: blur(18px) saturate(150%) brightness(.9);
+    backdrop-filter: blur(18px) saturate(150%) brightness(.9);
+    border: 1px solid rgba(255,255,255,.14);
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.38),
+      inset 0 -1px 2px rgba(0,0,0,.55),
+      inset 0 0 18px rgba(255,255,255,.05),
+      inset 2px 0 4px -2px rgba(255,255,255,.18),
+      inset -2px 0 4px -2px rgba(255,255,255,.12),
+      0 14px 32px rgba(0,0,0,.65),
+      0 2px 6px rgba(0,0,0,.55);
+  }
+  .glass::before {
+    content: "";
+    position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+    background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.05) 35%, rgba(255,255,255,.02) 65%, rgba(255,255,255,.28));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    pointer-events: none;
+  }
+  .glass::after {
+    content: "";
+    position: absolute; top: 2px; left: 12px; right: 40%; height: 40%;
+    border-radius: 28px 28px 60px 10px;
+    background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0));
+    pointer-events: none;
+  }
+  textarea {
+    position: relative; z-index: 1;
+    flex: 1; resize: none; max-height: 140px; min-height: 40px;
+    background: transparent; color: var(--text); border: 0;
+    padding: 10px 4px 10px 6px; font: inherit; font-size: 16px; outline: none;
+    text-shadow: 0 1px 1px rgba(0,0,0,.6);
+  }
+  textarea::placeholder { color: rgba(220,220,220,.5); }
+  #send {
+    position: relative; z-index: 1;
+    width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer; flex-shrink: 0;
+    display: grid; place-items: center; padding: 0;
+    color: var(--accent-text);
+    background: radial-gradient(circle at 35% 25%, #ffffff 0%, #e6e6e6 45%, #bdbdbd 100%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.9), inset 0 -2px 4px rgba(0,0,0,.25), 0 4px 10px rgba(0,0,0,.6);
+  }
+  #send:active { transform: scale(.96); }
+  #send.stop {
+    color: var(--text);
+    background: radial-gradient(circle at 35% 25%, #6b6b6b 0%, #3a3a3a 55%, #242424 100%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.3), inset 0 -2px 4px rgba(0,0,0,.4), 0 4px 10px rgba(0,0,0,.6);
+  }
+
+  /* Overlays: drawer and sheets */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    display: none; z-index: 10;
+  }
+  .overlay.open { display: block; }
+
+  .drawer {
+    position: fixed; top: 0; bottom: 0; left: 0; width: min(82vw, 320px);
+    background: var(--panel); border-right: 1px solid var(--border);
+    transform: translateX(-102%); transition: transform .22s ease;
+    display: flex; flex-direction: column; z-index: 11;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    display: flex; align-items: center; gap: 8px; padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .drawer-head b { flex: 1; font-size: 16px; }
+  .newchat {
+    display: flex; align-items: center; gap: 8px; margin: 10px 12px;
+    background: var(--accent); color: var(--accent-text); border: 0; border-radius: 10px;
+    padding: 11px; font-size: 15px; cursor: pointer; justify-content: center;
+  }
+  #chatList { flex: 1; overflow-y: auto; padding: 4px 8px 12px; }
+  .chatitem {
+    display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px;
+    border-radius: 10px; margin-bottom: 2px;
+  }
+  .chatitem.active { background: var(--panel3); }
+  .chatitem .name {
+    flex: 1; min-width: 0; padding: 10px 0; font-size: 14px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chatitem .ci-act {
+    width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent;
+    color: var(--muted); display: grid; place-items: center; cursor: pointer; padding: 0; flex-shrink: 0;
+  }
+  .chatitem .ci-act:active { background: var(--panel2); }
+  .chatitem .ci-act.del:hover, .chatitem .ci-act.del:active { color: var(--danger); }
+  .chatitem .ci-act svg.i { width: 16px; height: 16px; }
+
+  .sheet-wrap {
+    position: fixed; inset: 0; display: none; align-items: flex-end; justify-content: center; z-index: 12;
+    pointer-events: none;
+  }
+  .sheet-wrap.open { display: flex; pointer-events: auto; }
+  .sheet-wrap.top { z-index: 13; }
+  .sheet {
+    width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--panel);
+    border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+  }
+  .sheet h3 { margin: 0 0 12px; font-size: 17px; }
+  .sec-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 4px 0 8px; }
+  .modelrow {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; background: var(--panel2);
+  }
+  .modelrow.sel { border-color: #ffffff; }
+  .radio {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid #6a6a6a; flex-shrink: 0; position: relative;
+  }
+  .modelrow.sel .radio { border-color: #ffffff; }
+  .modelrow.sel .radio::after {
+    content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #ffffff;
+  }
+  .modelrow .mname { flex: 1; min-width: 0; font-size: 15px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modelrow .mtag { font-size: 11px; color: var(--muted); }
+  .mini {
+    width: 32px; height: 32px; border-radius: 8px; border: 0; background: var(--panel3); color: var(--text);
+    display: grid; place-items: center; cursor: pointer; padding: 0; flex-shrink: 0;
+  }
+  .mini.del:hover { color: var(--danger); }
+  .mini svg.i { width: 16px; height: 16px; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .field input[type="text"] {
+    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px; font: inherit; font-size: 16px; outline: none;
+  }
+  .field textarea {
+    width: 100%; min-height: 170px; resize: vertical; border-radius: 10px;
+    background: var(--panel2); border: 1px solid var(--border); padding: 10px; color: var(--text);
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.4; outline: none;
+    text-shadow: none;
+  }
+  .field input:focus, .field textarea:focus { border-color: #5a5a5a; }
+  .check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); margin: 4px 0 12px; }
+  .check input { width: 18px; height: 18px; accent-color: #ffffff; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 12px; }
+  .hint code { background: var(--panel3); padding: 1px 5px; border-radius: 5px; font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--text); }
+  .errbox { display: none; font-size: 13px; color: var(--danger); background: rgba(255,107,107,.08); border: 1px solid rgba(255,107,107,.3); border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; white-space: pre-wrap; }
+  .errbox.show { display: block; }
+
+  .sheet-actions { display: flex; gap: 8px; margin-top: 6px; }
+  .btn {
+    flex: 1; border: 0; border-radius: 10px; padding: 11px; font-size: 15px;
+    background: var(--accent); color: var(--accent-text); cursor: pointer;
+  }
+  .btn.secondary { background: var(--panel2); color: var(--text); }
+  .btn.full { width: 100%; flex: none; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="icon-btn" id="menuBtn" title="Чаты" aria-label="Чаты">
+    <svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <div class="title" id="chatTitle">Новый чат</div>
+  <button class="icon-btn" id="settingsBtn" title="Настройки" aria-label="Настройки">
+    <svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+  </button>
+</header>
+
+<div id="chat"></div>
+
+<footer>
+  <div class="pending" id="pending"></div>
+  <div class="glass">
+    <div class="attach-wrap" id="attachWrap">
+      <button class="plusbtn" id="plusBtn" title="Прикрепить" aria-label="Прикрепить">
+        <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <div class="attach-menu" id="attachMenu">
+        <button data-pick="photo">
+          <svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>
+          <span>Фото</span>
+        </button>
+        <button data-pick="file">
+          <svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+          <span>Файл</span>
+        </button>
+      </div>
+    </div>
+    <textarea id="input" rows="1" placeholder="Напиши сообщение..."></textarea>
+    <button id="send" title="Отправить" aria-label="Отправить"></button>
+  </div>
+  <input type="file" id="photoInput" accept="image/*" multiple hidden>
+  <input type="file" id="fileInput" multiple hidden>
+</footer>
+
+<!-- Список чатов -->
+<div class="overlay" id="drawerOverlay"></div>
+<aside class="drawer" id="drawer" aria-label="Чаты">
+  <div class="drawer-head"><b>Чаты</b></div>
+  <button class="newchat" id="newChatBtn">
+    <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    <span>Новый чат</span>
+  </button>
+  <div id="chatList"></div>
+</aside>
+
+<!-- Настройки: модели -->
+<div class="sheet-wrap" id="overlay">
+  <div class="sheet">
+    <h3>Модели</h3>
+    <div class="sec-title">Выбор модели</div>
+    <div id="modelList"></div>
+    <button class="btn secondary btn full" id="newModelBtn">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Создать свою модель</span>
+    </button>
+    <div class="sheet-actions">
+      <button class="btn" id="closeSettings">Готово</button>
+    </div>
+  </div>
+</div>
+
+<!-- Редактор своей модели -->
+<div class="sheet-wrap top" id="editorWrap">
+  <div class="sheet">
+    <h3 id="editorTitle">Новая модель</h3>
+    <div class="field">
+      <label for="mName">Название</label>
+      <input type="text" id="mName" placeholder="Например: Пират">
+    </div>
+    <div class="field">
+      <label for="mRules">Правила</label>
+      <textarea id="mRules" spellcheck="false"></textarea>
+    </div>
+    <label class="check"><input type="checkbox" id="mInherit"> Если правила не подошли, отвечать как HLS-open:1.0</label>
+    <div class="hint">
+      Каждая команда заканчивается знаком <code>#</code>. Нажми Enter, и знак поставится сам, курсор перейдёт на новую строку.<br><br>
+      <code>User: Привет #</code><br>
+      <code>Bot: Здарова #</code><br><br>
+      Несколько строк <code>Bot:</code> подряд дают варианты ответа, бот выберет один случайно.<br>
+      Несколько фраз пользователя через запятую: <code>User: привет, здравствуй #</code>.<br>
+      <code>User: * #</code> срабатывает, когда ничего не подошло.<br>
+      Строки, начинающиеся с <code>#</code>, это комментарии.
+    </div>
+    <div class="errbox" id="mErr"></div>
+    <div class="sheet-actions">
+      <button class="btn secondary" id="mCancel">Отмена</button>
+      <button class="btn" id="mSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ICONS = {
+    send: '<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    stop: '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+    copy: '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+    check: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-9"/></svg>',
+    like: '<svg class="i" viewBox="0 0 24 24"><path d="M7 10v11H3V10h4zM7 10l4-7a2 2 0 0 1 2 2v3h5.5a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.1 19H7"/></svg>',
+    dislike: '<svg class="i" viewBox="0 0 24 24"><path d="M17 14V3h4v11h-4zM17 14l-4 7a2 2 0 0 1-2-2v-3H5.5a2 2 0 0 1-2-2.3l1.4-7A2 2 0 0 1 6.9 5H17"/></svg>',
+    pencil: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    trash: '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    x: '<svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;stroke-width:3"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    file: '<svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>'
+  };
+
+  const NEW_TITLE = "Новый чат";
+  const TEXT_EXT = ["txt","md","csv","json","js","ts","jsx","tsx","py","html","htm","css","xml","yml","yaml","ini","log","sql","java","kt","c","cpp","h","go","rs","php","rb","sh","bat"];
+
+  /* ================= Модели ================= */
+  const HLS_ID = "hls";
+  const HLS_MODEL = { id: HLS_ID, name: "HLS-open:1.0", builtin: true };
+
+  function loadCustomModels() {
+    try {
+      const list = JSON.parse(localStorage.getItem("codehls_models") || "[]");
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  let customModels = loadCustomModels();
+  function saveCustomModels() {
+    localStorage.setItem("codehls_models", JSON.stringify(customModels));
+  }
+  function allModels() { return [HLS_MODEL, ...customModels]; }
+  function getModel(id) { return allModels().find(m => m.id === id) || HLS_MODEL; }
+
+  /* ================= Модель HLS-open:1.0 (работает локально) ================= */
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  // В шаблонах закрывающий тег скрипта записан как <\/script>, чтобы браузер не принял его за конец страницы.
+  const CODE_TEMPLATES = {
+    counter: {
+      title: "HTML-счётчик с кнопкой",
+      lang: "html",
+      code: `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Счётчик</title>
+</head>
+<body style="font-family:sans-serif;text-align:center;padding-top:40px">
+  <h2 id="count">0</h2>
+  <button onclick="plus()" style="font-size:20px;padding:12px 24px">+1</button>
+  <script>
+    let n = 0;
+    function plus() {
+      n++;
+      document.getElementById("count").textContent = n;
+    }
+  <\/script>
+</body>
+</html>`
+    },
+    calc: {
+      title: "HTML-калькулятор",
+      lang: "html",
+      code: `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор</title>
+<style>
+  body { font-family: sans-serif; background:#111; color:#eee; display:grid; place-items:center; height:100vh; margin:0; }
+  #box { width: 260px; }
+  #out { background:#222; padding:16px; font-size:28px; text-align:right; border-radius:10px; min-height:40px; }
+  .grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:10px; }
+  button { padding:16px 0; font-size:18px; border:0; border-radius:10px; background:#333; color:#fff; }
+  button.op { background:#4f8cff; }
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="out">0</div>
+  <div class="grid">
+    <button onclick="add('7')">7</button><button onclick="add('8')">8</button><button onclick="add('9')">9</button><button class="op" onclick="add('/')">/</button>
+    <button onclick="add('4')">4</button><button onclick="add('5')">5</button><button onclick="add('6')">6</button><button class="op" onclick="add('*')">*</button>
+    <button onclick="add('1')">1</button><button onclick="add('2')">2</button><button onclick="add('3')">3</button><button class="op" onclick="add('-')">-</button>
+    <button onclick="add('0')">0</button><button onclick="add('.')">.</button><button onclick="calc()">=</button><button class="op" onclick="add('+')">+</button>
+    <button onclick="clr()" style="grid-column: span 4">C</button>
+  </div>
+</div>
+<script>
+  let expr = "";
+  const out = document.getElementById("out");
+  function add(v) { expr += v; out.textContent = expr; }
+  function clr() { expr = ""; out.textContent = "0"; }
+  function calc() {
+    try { expr = String(eval(expr)); out.textContent = expr; }
+    catch (e) { out.textContent = "Ошибка"; expr = ""; }
+  }
+<\/script>
+</body>
+</html>`
+    },
+    jsfunc: {
+      title: "JavaScript: функция с примером",
+      lang: "javascript",
+      code: `// Считает сумму чисел в массиве
+function sumArray(numbers) {
+  return numbers.reduce((total, n) => total + n, 0);
+}
+
+console.log(sumArray([1, 2, 3, 4])); // 10`
+    },
+    python: {
+      title: "Python: сортировка списка",
+      lang: "python",
+      code: `def bubble_sort(items):
+    items = list(items)
+    n = len(items)
+    for i in range(n):
+        for j in range(0, n - i - 1):
+            if items[j] > items[j + 1]:
+                items[j], items[j + 1] = items[j + 1], items[j]
+    return items
+
+print(bubble_sort([5, 2, 9, 1, 7]))  # [1, 2, 5, 7, 9]`
+    }
+  };
+
+  const JOKES = [
+    "Программист пошёл в магазин: «Купи батон, а если будут яйца — возьми десяток». Вернулся с десятью батонами.",
+    "Почему программисты путают Хэллоуин и Рождество? Потому что Oct 31 == Dec 25.",
+    "Тестировщик заходит в бар, заказывает пиво. Потом заказывает -1 пиво, 0 пив, 999999999 пив и ящерицу. Бар ломается."
+  ];
+
+  function safeMath(text) {
+    const m = text.match(/^[\s\d+\-*\/().%]+$/);
+    if (!m || !/\d/.test(text)) return null;
+    try {
+      const v = Function(`"use strict"; return (${text});`)();
+      if (typeof v !== "number" || !isFinite(v)) return null;
+      return Math.round(v * 1e10) / 1e10;
+    } catch { return null; }
+  }
+
+  function codeReply(key) {
+    const c = CODE_TEMPLATES[key];
+    return `${c.title}:\n\n\`\`\`${c.lang}\n${c.code}\n\`\`\`\n\nЕсли нужно что-то изменить, напиши, что именно.`;
+  }
+
+  // Приведение текста к виду для сравнения: регистр, ё, punctuation и повторы букв не важны
+  // «Приветтт!!», «ПРИВЕТ», «Привет.» дают одно и то же
+  function normWords(s) {
+    return String(s).toLowerCase().replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9\s]+/g, " ").trim().split(/\s+/).filter(Boolean)
+      .map(w => w.replace(/(.)\1+/g, "$1"));
+  }
+  // Слитная версия (без пробелов и знаков), для «п р и в е т»
+  function compactWord(s) {
+    return String(s).toLowerCase().replace(/ё/g, "е").replace(/[^а-яa-z]/g, "").replace(/(.)\1+/g, "$1");
+  }
+  // Ищет фразу или слово среди слов сообщения целиком, а не внутри других слов:
+  // «пр» не сработает на «проверка», «ку» не сработает на «куртка»
+  function hasPhrase(text, phrases) {
+    const padded = " " + normWords(text).join(" ") + " ";
+    const whole = compactWord(text);
+    return phrases.some(p => {
+      const np = normWords(p).join(" ");
+      if (!np) return false;
+      if (padded.includes(" " + np + " ")) return true;
+      return !/\s/.test(np) && whole === compactWord(np);
+    });
+  }
+
+  const GREETINGS = [
+    "привет", "приветик", "приветствую", "превед", "прив", "пр", "здравствуй", "здравствуйте",
+    "здарова", "здорово", "здаров", "даров", "дарова", "здрасте", "здрасьте",
+    "хай", "хаюшки", "хей", "хэй", "хей-хей", "хеллоу", "хелло", "hello", "hi", "hey", "hai", "yo",
+    "салют", "сап", "как сам", "ку", "куку", "йо", "салам", "здыы", "ой привет",
+    "доброе утро", "добрый день", "добрый вечер", "добро пожаловать"
+  ];
+
+  // Определение намерения по смыслу слов: порядок слов не важен, опечатки и окончания учитываются.
+  // Новые слова добавляются в INTENTS. Перед словом «=» означает точное совпадение.
+  function lev(a, b) {
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function matchWord(w, stem) {
+    const exact = stem.startsWith("=");
+    const s = exact ? stem.slice(1) : stem;
+    if (w === s) return true;
+    if (exact) return w.length >= 5 && lev(w, s) <= 1;
+    if (s.length <= 2) return false;
+    if (w.startsWith(s)) return true;
+    return w.length >= 5 && s.length >= 4 && lev(w.slice(0, s.length), s) <= 1;
+  }
+  const INTENTS = [
+    { id: "greet", words: ["привет", "здрав", "здар", "=здорово", "=здоров", "хай", "хей", "хэй", "салют", "=сап", "=ку", "=йо", "даров", "превед", "=прив", "=пр", "hello", "hi", "hey", "хелло", "хеллоу", "добрый", "доброе", "хаюшки"], phrases: [] },
+    { id: "thanks", words: ["спасиб", "благодар", "=спс", "thanks", "thx"], phrases: [] },
+    { id: "bye", words: ["=пока", "свидан", "=увидимся", "прощай", "бывай", "bye", "покеда"], phrases: [] },
+    { id: "howareyou", words: ["=дела", "=поживаешь", "=поживаете", "=жизнь", "=жизни", "=настроение"], phrases: ["как ты", "как дела", "как жизнь"] },
+    { id: "whoareyou", words: ["зовут", "представ", "=имя"], phrases: ["кто ты", "ты кто", "что ты", "как тебя зовут"] },
+    { id: "help", words: ["умеешь", "помощь", "=помоги", "помог", "=команды", "=help", "help", "можешь", "функции"], phrases: ["что умеешь", "что можешь"] },
+    { id: "joke", words: ["шутк", "анекдот", "смешн", "рассмеш", "юмор"], phrases: [] },
+    { id: "time", words: ["время", "=час", "=часов"], phrases: ["который час", "сколько времени"] },
+    { id: "date", words: ["=дата", "=число", "=день"], phrases: ["какое число", "какой день"] },
+    { id: "sad", words: ["грус", "устал", "плох", "тяжел", "одинок", "тоск", "депресс"], phrases: [] }
+  ];
+  function detectIntent(text) {
+    const words = normWords(text);
+    if (!words.length) return null;
+    let best = null, bestScore = 0;
+    for (const intent of INTENTS) {
+      let score = 0;
+      for (const w of words) {
+        if (intent.words.some(stem => matchWord(w, stem))) score++;
+      }
+      if (intent.phrases.length && hasPhrase(text, intent.phrases)) score += 2;
+      if (score > bestScore) { best = intent.id; bestScore = score; }
+    }
+    return best;
+  }
+
+  // Команда «сделай так, чтоб ...»: убираем вступление и отвечаем на само задание
+  const COMMAND_RE = /^\s*сделай\s+так\s*,?\s*(чтобы|что бы|чтоб)?\s*[,:]?\s*/i;
+  // Термины программирования: название, слова-синонимы (= — точное совпадение), определение
+  const PROG_TERMS = [
+    { name: "Переменная", words: ["переменн", "=var", "=let", "variable"], def: "Именованное место в памяти, где хранится значение. Значение можно менять, например: let x = 5;" },
+    { name: "Константа", words: ["=константа", "=константу", "=константы", "=const", "constant"], def: "Значение, которое нельзя изменить после присваивания. В JavaScript объявляется через const." },
+    { name: "Функция", words: ["функци", "=function", "=def", "function", "=метод"], def: "Именованный блок кода, который можно вызвать много раз и передать ему данные. Результат возвращается через return." },
+    { name: "Параметр и аргумент", words: ["аргумент", "параметр", "argument", "parameter"], def: "Параметр — имя в описании функции. Аргумент — конкретное значение, которое передают при вызове." },
+    { name: "Return", words: ["=return", "возврат", "возвращ"], def: "Оператор, который возвращает результат из функции и сразу завершает её работу." },
+    { name: "Массив", words: ["=массив", "=массива", "=массивы", "=массив", "array", "=список", "=списки"], def: "Упорядоченная коллекция значений с номерами (индексами), нумерация начинается с 0." },
+    { name: "Объект", words: ["=объект", "=объекта", "=объекты", "object"], def: "Набор пар «ключ — значение», например {name: 'Аня', age: 20}." },
+    { name: "Строка", words: ["=строка", "=строку", "=строки", "string", "=текст"], def: "Последовательность символов, например текст в кавычках: \"привет\"." },
+    { name: "Логический тип", words: ["boolean", "булев", "=булево", "=bool", "=логический"], def: "Тип данных с двумя значениями: true (истина) или false (ложь)." },
+    { name: "Null и undefined", words: ["=null", "undefined", "=неопределён", "=неопределен"], def: "null — значение задано специально как «пусто». undefined — значение ещё не задано." },
+    { name: "Условие", words: ["=условие", "=условия", "=условий", "=if", "=else", "условн"], def: "Проверка: если выражение истинно, выполняется один блок кода, иначе другой (if / else)." },
+    { name: "Цикл", words: ["=цикл", "=цикла", "=циклы", "=циклов", "loop", "=for", "=while"], def: "Повторение блока кода, пока выполняется условие или пока не обойдены все элементы (for, while)." },
+    { name: "Рекурсия", words: ["рекурси", "recursion"], def: "Функция, которая вызывает саму себя, пока не дойдёт до базового случая, где остановится." },
+    { name: "Класс", words: ["=класс", "=класса", "=классы", "class"], def: "Шаблон для создания объектов: описывает свойства и методы, из него создают экземпляры." },
+    { name: "Метод", words: ["=метод", "=метода", "=методы", "method"], def: "Функция, которая принадлежит объекту или классу." },
+    { name: "Наследование", words: ["наследован", "inherit", "=extends"], def: "Класс получает свойства и методы другого класса и может их дополнять." },
+    { name: "ООП", words: ["=ооп", "=oop", "объектно-ориентирован"], def: "Подход, где программа строится из объектов, которые содержат данные и методы." },
+    { name: "Алгоритм", words: ["алгоритм", "algorithm"], def: "Точная пошаговая инструкция для решения задачи." },
+    { name: "Сортировка", words: ["=сортировка", "=сортировку", "=сортировки", "=сортировкой", "sort"], def: "Упорядочивание элементов по порядку, например от меньшего к большему." },
+    { name: "Стек", words: ["=стек", "=стека", "stack"], def: "Структура данных «последним пришёл — первым вышел» (LIFO)." },
+    { name: "Очередь", words: ["=очередь", "=очереди", "queue"], def: "Структура данных «первым пришёл — первым вышел» (FIFO)." },
+    { name: "Дерево и граф", words: ["=дерево", "=дерева", "tree", "=граф", "=графа", "graph"], def: "Дерево — иерархия узлов с корнем. Граф — узлы, которые связаны между собой рёбрами." },
+    { name: "Словарь (dict)", words: ["словарь", "=dict", "dictionary", "hashmap", "=хэш-таблица", "=хеш-таблица"], def: "Структура, где данные лежат парами «ключ — значение», поиск по ключу очень быстрый." },
+    { name: "Хеш", words: ["=хеш", "=хэш", "hash"], def: "Короткая цифровая отметка фиксированной длины, которая однозначно описывает данные." },
+    { name: "Исключение", words: ["исключени", "exception", "=try", "=catch", "=throw"], def: "Ошибка во время выполнения. Её перехватывают через try / catch, чтобы программа не упала." },
+    { name: "Синтаксис и синтаксическая ошибка", words: ["синтаксис", "syntax"], def: "Синтаксис — правила записи языка. Синтаксическая ошибка — нарушение этих правил, например пропущенная скобка." },
+    { name: "Компилятор", words: ["компилятор", "compiler"], def: "Программа, которая переводит исходный код в машинный целиком до запуска." },
+    { name: "Интерпретатор", words: ["интерпретатор", "interpreter"], def: "Выполняет код построчно, без предварительного перевода в машинный код." },
+    { name: "Импорт и экспорт", words: ["импорт", "import", "экспорт", "=export"], def: "Импорт подключает код из другого файла или модуля. Export делает что-то доступным для импорта." },
+    { name: "Модуль", words: ["=модуль", "=модули", "=модуля", "module"], def: "Отдельный файл с кодом, который можно подключить в другой программе." },
+    { name: "Библиотека", words: ["библиотек", "library", "=lib"], def: "Готовый набор функций, который подключают, чтобы не писать всё самому." },
+    { name: "Фреймворк", words: ["фреймворк", "framework"], def: "Готовый каркас с правилами и инструментами, на основе которого пишут приложение." },
+    { name: "Пакет и npm", words: ["=пакет", "=пакеты", "package", "=npm", "=пакетов"], def: "Пакет — готовый модуль с кодом, который подключают в проект. npm — менеджер пакетов для JavaScript." },
+    { name: "API", words: ["=api", "=апи", "=эйпиай"], def: "Интерфейс, через который одна программа обращается к другой: запрашивает данные или вызывает действия." },
+    { name: "JSON", words: ["=json", "=джейсон", "=джсон"], def: "Текстовый формат обмена данными: объекты и массивы в виде {\"ключ\": значение}." },
+    { name: "HTML", words: ["=html", "=хтмл", "=хтml"], def: "Язык разметки: описывает структуру страницы через теги, например <p>текст</p>." },
+    { name: "CSS", words: ["=css", "=сss", "=цсс"], def: "Язык стилей: оформляет HTML — цвета, размеры, отступы, расположение элементов." },
+    { name: "JavaScript", words: ["=javascript", "=js", "=джаваскрипт", "=джс", "=жаваскрипт"], def: "Язык программирования для браузера и серверов (Node.js). Делает страницы интерактивными." },
+    { name: "Python", words: ["python", "=питон", "=пайтон", "=питона"], def: "Универсальный язык с простым синтаксисом. Используют для скриптов, анализа данных и ИИ." },
+    { name: "DOM", words: ["=dom", "=дом-дерево", "=дом-модель"], def: "Модель страницы в виде дерева элементов, через которую JavaScript меняет HTML." },
+    { name: "Событие", words: ["=событие", "=события", "=событий", "event", "=клик", "=onclick"], def: "Сигнал о действии: клик, нажатие клавиши, загрузка страницы." },
+    { name: "Callback", words: ["колбэк", "коллбэк", "callback", "=колбек"], def: "Функция, которую передают другой функции, чтобы она вызвала её позже." },
+    { name: "Асинхронность", words: ["асинхрон", "async", "await", "промис", "promise"], def: "Выполнение операций, которые ждут результата (например, сеть), без остановки всей программы." },
+    { name: "Фронтенд", words: ["фронтенд", "frontend", "=фронт"], def: "Часть приложения, которую видит пользователь: интерфейс в браузере." },
+    { name: "Бэкенд", words: ["бэкенд", "бекенд", "backend", "=бэк", "=бек"], def: "Серверная часть приложения: логика, база данных и обработка запросов." },
+    { name: "Сервер", words: ["сервер", "server"], def: "Компьютер или программа, которая принимает запросы и отдаёт ответы клиентам." },
+    { name: "Клиент", words: ["=клиент", "=клиента", "=клиенты", "client"], def: "Программа или браузер, которая отправляет запросы серверу." },
+    { name: "HTTP и HTTPS", words: ["=http", "=https", "протокол"], def: "Протокол обмена между браузером и сервером. HTTPS — то же самое, но с шифрованием." },
+    { name: "GET и POST", words: ["=get", "=post", "=запрос", "=запросы"], def: "GET запрашивает данные у сервера, POST отправляет данные на сервер." },
+    { name: "URL", words: ["=url", "=юрл", "=адрес"], def: "Адрес ресурса в интернете, например https://example.com." },
+    { name: "Домен", words: ["домен", "domain", "=хостинг", "hosting"], def: "Домен — понятный адрес сайта, например example.com. Хостинг — аренда места на сервере для сайта." },
+    { name: "Деплой", words: ["деплой", "деплоить", "deploy"], def: "Публикация готовой программы на сервере, чтобы ею можно было пользоваться." },
+    { name: "Кэш", words: ["=кэш", "=кеш", "=кэша", "cache"], def: "Временное хранилище для часто нужных данных, чтобы не загружать их заново." },
+    { name: "База данных и SQL", words: ["=sql", "=бд", "=субд", "база данных", "database"], def: "База данных — структурированное хранилище данных. SQL — язык запросов к таким базам." },
+    { name: "Git", words: ["=git", "=гит"], def: "Система контроля версий: хранит историю изменений кода и помогает работать вдвоём." },
+    { name: "GitHub", words: ["github", "гитхаб", "=гитхаб"], def: "Сервис для хранения git-репозиториев в интернете." },
+    { name: "Репозиторий", words: ["репозитор", "repository", "=repo"], def: "Папка проекта вместе с её историей изменений." },
+    { name: "Коммит", words: ["коммит", "commit"], def: "Сохранённый снимок изменений в git с описанием того, что поменялось." },
+    { name: "Ветка", words: ["=ветка", "=ветку", "=ветки", "branch", "=ветвь"], def: "Отдельная линия разработки в git, чтобы менять код и не трогать основную версию." },
+    { name: "React", words: ["react", "реакт", "=реактe"], def: "Библиотека для построения интерфейсов из повторно используемых компонентов." },
+    { name: "Node.js", words: ["node", "=нод", "=nodejs", "=node.js"], def: "Среда, которая запускает JavaScript вне браузера, например на сервере." },
+    { name: "IDE и редактор", words: ["=ide", "=иде", "=редактор", "=vscode", "=вскод"], def: "Среда разработки: редактор кода с подсказками, отладчиком и инструментами сборки." },
+    { name: "Линтер", words: ["линтер", "linter", "eslint"], def: "Инструмент, который проверяет код на ошибки и плохой стиль." },
+    { name: "Отладка", words: ["отлад", "debug", "дебаг", "=дебажить"], def: "Поиск и исправление ошибок в программе, часто с точками останова и выводом значений." },
+    { name: "Баг", words: ["=баг", "=баги", "=багов", "=ошибка", "=ошибки", "bug"], def: "Ошибка в программе, из-за которой она работает не так, как задумано." },
+    { name: "Тест", words: ["=тест", "=тесты", "=тестирование", "=тестов", "unit", "=юнит"], def: "Автоматическая проверка, что кусок кода работает правильно." },
+    { name: "Регулярное выражение", words: ["регулярн", "regex", "regexp", "=рэгэкс"], def: "Шаблон для поиска текста по правилам, например чтобы найти все адреса электронной почты." },
+    { name: "Хостинг", words: ["=хостинг", "=хостинга"], def: "Услуга размещения сайта или программы на сервере в интернете." },
+    { name: "Шифрование", words: ["шифрован", "encrypt", "=криптограф"], def: "Преобразование данных так, чтобы их мог прочитать только тот, у кого есть ключ." },
+    { name: "Токен", words: ["=токен", "=токены", "token"], def: "Строка-пропуск, которая подтверждает право доступа к сервису." },
+    { name: "Фреймворк-пакет и библиотека", words: ["=ui", "=юай", "=css-фреймворк"], def: "Готовые наборы элементов интерфейса, которые подключают, чтобы быстрее строить страницы." },
+    { name: "Бинарный файл", words: ["бинарн", "binary", "=байт", "=байты"], def: "Файл с данными в двоичном виде, который не читается как обычный текст." }
+  ];
+  /* ================= Знания: еда, химия, сниппеты кода ================= */
+  const FILLERS = ["ну", "а", "слушай", "скажи", "подскажи", "пожалуйста", "можешь", "расскажи", "объясни", "про", "о", "что", "такое", "значит", "есть", "ли", "какой", "какая", "какое", "какие", "это", "за", "мне", "тебе", "знаешь", "ты"];
+
+  const FOOD_CATS = [
+    { id: "fruit", title: "Фрукты", one: "фрукт", words: ["фрукт"] },
+    { id: "vegetable", title: "Овощи", one: "овощ", words: ["овощ"] },
+    { id: "root", title: "Корнеплоды", one: "корнеплод", words: ["корнеплод"] },
+    { id: "berry", title: "Ягоды", one: "ягода", words: ["ягод"] }
+  ];
+  const FOOD_DB = [
+    { cat: "fruit", name: "Яблоко", words: ["яблок"], text: "Один из самых распространённых фруктов. Богато клетчаткой и витамином C, сортов тысячи." },
+    { cat: "fruit", name: "Банан", words: ["банан"], text: "Содержит много калия и быстро даёт энергию. Растёт в тропиках гроздьями." },
+    { cat: "fruit", name: "Апельсин", words: ["апельсин"], text: "Цитрусовый фрукт с большим количеством витамина C." },
+    { cat: "fruit", name: "Груша", words: ["груш"], text: "Сочный фрукт с мягкой мякотью. Бывает зелёной, жёлтой и красной." },
+    { cat: "fruit", name: "Манго", words: ["манго"], text: "Тропический фрукт с сочной оранжевой мякотью и крупной косточкой внутри." },
+    { cat: "fruit", name: "Киви", words: ["киви"], text: "Небольшой коричневый фрукт с ярко-зелёной мякотью и чёрными семечками. Богат витамином C." },
+    { cat: "fruit", name: "Ананас", words: ["ананас"], text: "Тропическое растение, его плод состоит из множества сросшихся ягодок." },
+    { cat: "fruit", name: "Персик", words: ["персик"], text: "Бархатистый фрукт с крупной косточкой внутри." },
+    { cat: "fruit", name: "Абрикос", words: ["абрикос"], text: "Близкий родственник персика, с косточкой и нежной оранжевой мякотью." },
+    { cat: "fruit", name: "Слива", words: ["=слива", "=сливы", "=сливу", "=сливе", "=слив"], text: "Косточковый фрукт синего, жёлтого или красного цвета. Из сушёных слив получается чернослив." },
+    { cat: "fruit", name: "Виноград", words: ["виноград"], text: "Растёт гроздьями. Ботанически относится к ягодам." },
+    { cat: "fruit", name: "Арбуз", words: ["арбуз"], text: "Крупная ягода почти полностью из воды, около 90%." },
+    { cat: "fruit", name: "Дыня", words: ["дын"], text: "Сладкий летний фрукт, родственник арбуза и огурца." },
+    { cat: "fruit", name: "Гранат", words: ["гранат"], text: "Фрукт с множеством сочных зёрнышек внутри кожуры. Богат антиоксидантами." },
+    { cat: "fruit", name: "Лимон", words: ["лимон"], text: "Кислый цитрус, богатый витамином C. Используют в еде, напитках и даже уборке." },
+    { cat: "fruit", name: "Мандарин", words: ["мандарин"], text: "Маленький цитрус, который легко чистится руками." },
+    { cat: "fruit", name: "Авокадо", words: ["авокадо"], text: "Плод с жирной мякотью и одной крупной косточкой. Ботанически это ягода." },
+    { cat: "fruit", name: "Хурма", words: ["хурм"], text: "Сладкий оранжевый фрукт, который становится мягким и сладким после созревания." },
+    { cat: "fruit", name: "Инжир", words: ["инжир"], text: "Сладкий фрукт с множеством мелких семян, его едят свежим и сушёным." },
+
+    { cat: "vegetable", name: "Помидор", words: ["помидор", "томат"], text: "Ботанически это ягода, но в кулинарии его считают овощем." },
+    { cat: "vegetable", name: "Огурец", words: ["огурц"], text: "Почти на 95% состоит из воды. Родственник тыквы и кабачка." },
+    { cat: "vegetable", name: "Капуста", words: ["капуст"], text: "Бывает белокочанной, краснокочанной, брокколи, цветной и брюссельской." },
+    { cat: "vegetable", name: "Брокколи", words: ["брокколи"], text: "Разновидность капусты с мелкими зелёными соцветиями. Богата витаминами." },
+    { cat: "vegetable", name: "Баклажан", words: ["баклажан"], text: "Фиолетовый овощ, который становится мягким и вкусным после запекания." },
+    { cat: "vegetable", name: "Перец", words: ["перц"], text: "Бывает сладким и острым, красного, жёлтого или зелёного цвета." },
+    { cat: "vegetable", name: "Кабачок", words: ["кабачк"], text: "Молодая тыква, которую чаще едят незрелой." },
+    { cat: "vegetable", name: "Тыква", words: ["тыкв"], text: "Крупный овощ с плотной оранжевой мякотью, родственник огурца и арбуза." },
+    { cat: "vegetable", name: "Лук", words: ["=лук", "=лука", "=луку", "=луком", "=луке"], text: "Овощ из слоёв-чешуек. Бывает репчатым, зелёным и красным." },
+    { cat: "vegetable", name: "Чеснок", words: ["чеснок"], text: "Пряный овощ из зубчиков. Используют как приправу." },
+    { cat: "vegetable", name: "Шпинат", words: ["шпинат"], text: "Листовой овощ с большим количеством железа и витаминов." },
+    { cat: "vegetable", name: "Кукуруза", words: ["кукуруз"], text: "Ботанически это злак, но в кулинарии её часто считают овощем." },
+    { cat: "vegetable", name: "Картофель", words: ["картоф", "картош"], text: "Это клубень, а не корнеплод, хотя его обычно относят к овощам." },
+    { cat: "vegetable", name: "Фасоль", words: ["фасол"], text: "Бобовый овощ, богатый растительным белком." },
+
+    { cat: "root", name: "Морковь", words: ["морков"], text: "Оранжевый корнеплод, богат бета-каротином." },
+    { cat: "root", name: "Свёкла", words: ["свекл", "свекольн"], text: "Тёмно-красный корнеплод, из-за которого борщ получается красным." },
+    { cat: "root", name: "Редис", words: ["редис"], text: "Маленький острый корнеплод, растёт очень быстро." },
+    { cat: "root", name: "Редька", words: ["редьк"], text: "Крупный острый корнеплод, родственник редиса." },
+    { cat: "root", name: "Репа", words: ["=репа", "=репы", "=репу", "=репой"], text: "Круглый светлый корнеплод, один из самых древних овощей." },
+    { cat: "root", name: "Пастернак", words: ["пастернак"], text: "Светлый корнеплод со сладковатым вкусом, похож на морковь." },
+    { cat: "root", name: "Хрен", words: ["=хрен", "=хрена", "=хрену", "=хреном"], text: "Острый корнеплод, его используют как приправу." },
+    { cat: "root", name: "Петрушка", words: ["петрушк"], text: "Зелень с корнем. Корень тоже используют в супах и бульонах." },
+    { cat: "root", name: "Имбирь", words: ["имбир"], text: "Строго говоря это корневище. Острый, часто его добавляют в чай и азиатскую кухню." },
+
+    { cat: "berry", name: "Клубника", words: ["клубник"], text: "Ботанически это не ягода, а сборный плод. В быту её всё равно считают ягодой." },
+    { cat: "berry", name: "Малина", words: ["малин"], text: "Сочная ягода из мелких зёрнышек, растёт на кустах." },
+    { cat: "berry", name: "Ежевика", words: ["ежевик"], text: "Ягода с колючих кустов, близкая родственница малины." },
+    { cat: "berry", name: "Черника", words: ["черник"], text: "Тёмно-синяя лесная ягода, богата антиоксидантами." },
+    { cat: "berry", name: "Голубика", words: ["голубик"], text: "Похожа на чернику, но крупнее и с более светлой мякотью." },
+    { cat: "berry", name: "Смородина", words: ["смородин"], text: "Бывает чёрной, красной и белой. Чёрная богата витамином C." },
+    { cat: "berry", name: "Крыжовник", words: ["крыжовник"], text: "Ягода с колючих кустов, бывает зелёной, жёлтой и красной." },
+    { cat: "berry", name: "Вишня", words: ["вишн"], text: "Ботанически это косточковый плод, но в быту её относят к ягодам." },
+    { cat: "berry", name: "Облепиха", words: ["облепих"], text: "Оранжевая кислая ягода, богатая витаминами и маслом." },
+    { cat: "berry", name: "Клюква", words: ["клюкв"], text: "Кислая болотная ягода, популярна в морсах и соусах." },
+    { cat: "berry", name: "Брусника", words: ["брусник"], text: "Кислая лесная ягода, которую часто варят в варенье." },
+    { cat: "berry", name: "Земляника", words: ["земляник"], text: "Маленькая лесная ягода, очень ароматная и сладкая." }
+  ];
+
+  const ELEMENTS = [
+    { sym: "H", name: "Водород", num: 1, words: ["водород"], text: "Самый лёгкий и самый распространённый элемент во Вселенной." },
+    { sym: "He", name: "Гелий", num: 2, words: ["гели"], text: "Лёгкий благородный газ, поэтому им надувают шарики." },
+    { sym: "Li", name: "Литий", num: 3, words: ["литий"], text: "Самый лёгкий металл, используется в батарейках." },
+    { sym: "C", name: "Углерод", num: 6, words: ["углерод"], text: "Основа всей органической жизни. Есть в алмазе и графите." },
+    { sym: "N", name: "Азот", num: 7, words: ["азот"], text: "Около 78% воздуха и часть белков." },
+    { sym: "O", name: "Кислород", num: 8, words: ["кислород"], text: "Нужен для дыхания, около 21% воздуха." },
+    { sym: "F", name: "Фтор", num: 9, words: ["фтор"], text: "Самый активный неметалл, его добавляют в зубную пасту." },
+    { sym: "Ne", name: "Неон", num: 10, words: ["неон"], text: "Благородный газ, который светится оранжевым в вывесках." },
+    { sym: "Na", name: "Натрий", num: 11, words: ["натри"], text: "Мягкий металл, бурно реагирует с водой. Входит в состав поваренной соли." },
+    { sym: "Mg", name: "Магний", num: 12, words: ["магни"], text: "Лёгкий металл, нужен мышцам и нервной системе." },
+    { sym: "Al", name: "Алюминий", num: 13, words: ["алюмин"], text: "Самый распространённый металл в земной коре." },
+    { sym: "Si", name: "Кремний", num: 14, words: ["кремни"], text: "Основа стекла и микрочипов." },
+    { sym: "P", name: "Фосфор", num: 15, words: ["фосфор"], text: "Входит в состав ДНК и костей." },
+    { sym: "S", name: "Сера", num: 16, words: ["=сера", "=серы", "=серу", "=серой"], text: "Жёлтый элемент, с его соединениями связан запах тухлых яиц." },
+    { sym: "Cl", name: "Хлор", num: 17, words: ["хлор"], text: "Газ, которым обеззараживают воду. Входит в поваренную соль." },
+    { sym: "Ar", name: "Аргон", num: 18, words: ["аргон"], text: "Благородный газ, третий по содержанию в воздухе." },
+    { sym: "K", name: "Калий", num: 19, words: ["калий"], text: "Нужен нервам и мышцам. Много его в бананах." },
+    { sym: "Ca", name: "Кальций", num: 20, words: ["кальци"], text: "Основа костей и зубов, много в молоке." },
+    { sym: "Ti", name: "Титан", num: 22, words: ["титан"], text: "Лёгкий и прочный металл, идёт в самолёты и протезы." },
+    { sym: "Fe", name: "Железо", num: 26, words: ["желез"], text: "Главный металл стали. Нужен крови для переноса кислорода." },
+    { sym: "Ni", name: "Никель", num: 28, words: ["никел"], text: "Используется в монетах и нержавеющей стали." },
+    { sym: "Cu", name: "Медь", num: 29, words: ["=медь", "=меди", "=медью"], text: "Отличный проводник электричества, из неё делают провода." },
+    { sym: "Zn", name: "Цинк", num: 30, words: ["цинк"], text: "Защищает железо от ржавчины." },
+    { sym: "Ag", name: "Серебро", num: 47, words: ["серебр"], text: "Лучший проводник электричества среди металлов." },
+    { sym: "Sn", name: "Олово", num: 50, words: ["олов"], text: "Мягкий металл, которым покрывают внутреннюю сторону консервных банок." },
+    { sym: "I", name: "Йод", num: 53, words: ["=йод", "=йода", "=йоду"], text: "Нужен щитовидной железе, поэтому в соль его добавляют." },
+    { sym: "Hg", name: "Ртуть", num: 80, words: ["ртут"], text: "Единственный металл, который при комнатной температуре жидкий." },
+    { sym: "Au", name: "Золото", num: 79, words: ["золот"], text: "Блестящий металл, почти не окисляется и очень ценится." },
+    { sym: "Pb", name: "Свинец", num: 82, words: ["свинец", "свинц"], text: "Тяжёлый мягкий металл, опасный для здоровья." },
+    { sym: "U", name: "Уран", num: 92, words: ["уран"], text: "Тяжёлый радиоактивный элемент, топливо для атомных станций." }
+  ];
+
+  const SNIPPETS = [
+    { need: [["цикл", "for", "loop"], ["js", "javascript", "джс", "джава"]], title: "Цикл for в JavaScript", lang: "javascript", code: "for (let i = 0; i < 5; i++) {\n  console.log('Шаг ' + i);\n}" },
+    { need: [["цикл", "for", "loop"], ["python", "питон", "пайтон"]], title: "Цикл for в Python", lang: "python", code: "for i in range(5):\n    print('Шаг', i)" },
+    { need: [["функци", "function", "def"], ["python", "питон", "пайтон"]], title: "Функция в Python", lang: "python", code: "def add(a, b):\n    return a + b\n\nprint(add(2, 3))" },
+    { need: [["функци", "function"], ["js", "javascript", "джс"]], title: "Функция в JavaScript", lang: "javascript", code: "function add(a, b) {\n  return a + b;\n}\n\nconsole.log(add(2, 3));" },
+    { need: [["fetch", "запрос"], ["js", "javascript", "джс"]], title: "Запрос к серверу через fetch", lang: "javascript", code: "fetch('https://api.example.com/data')\n  .then(res => res.json())\n  .then(data => console.log(data))\n  .catch(err => console.error(err));" },
+    { need: [["класс", "class"], ["python", "питон", "пайтон"]], title: "Класс в Python", lang: "python", code: "class Cat:\n    def __init__(self, name):\n        self.name = name\n\n    def say(self):\n        print(self.name + ' говорит мяу')\n\nkot = Cat('Барсик')\nkot.say()" },
+    { need: [["список", "массив", "list", "array"], ["python", "питон", "пайтон"], ["добав", "append"]], title: "Добавление в список в Python", lang: "python", code: "fruits = ['яблоко', 'груша']\nfruits.append('банан')\nprint(fruits)" },
+    { need: [["клик", "кнопк", "click"], ["js", "javascript", "джс"]], title: "Обработчик клика в JavaScript", lang: "javascript", code: "const btn = document.getElementById('btn');\nbtn.addEventListener('click', () => {\n  alert('Нажато!');\n});" },
+    { need: [["if", "условие", "услови"], ["js", "javascript", "джс"]], title: "Условие в JavaScript", lang: "javascript", code: "const age = 18;\nif (age >= 18) {\n  console.log('Можно');\n} else {\n  console.log('Рано');\n}" },
+    { need: [["async", "асинхрон", "await"], ["js", "javascript", "джс"]], title: "async / await в JavaScript", lang: "javascript", code: "async function load() {\n  const res = await fetch('https://api.example.com/data');\n  const data = await res.json();\n  console.log(data);\n}\n\nload();" },
+    { need: [["git"], ["коммит", "commit", "push", "отправ"]], title: "Базовые команды git", lang: "bash", code: "git init\ngit add .\ngit commit -m 'первый коммит'\ngit push origin main" },
+    { need: [["localstorage", "сохран"], ["js", "javascript", "джс"]], title: "Сохранение в localStorage", lang: "javascript", code: "localStorage.setItem('name', 'Аня');\nconst name = localStorage.getItem('name');\nconsole.log(name);" },
+    { need: [["sql"], ["select", "выбрат", "выборк"]], title: "SELECT в SQL", lang: "sql", code: "SELECT name, age\nFROM users\nWHERE age > 18\nORDER BY name;" }
+  ];
+
+  // Убираем вводные слова, чтобы «ну, а что такое морковь?» и «морковь» понимались одинаково
+  function simplify(text) {
+    return normWords(text).filter(w => !FILLERS.includes(w));
+  }
+
+  function snippetReply(text) {
+    const low = text.toLowerCase().replace(/ё/g, "е");
+    if (!/напиши|пример|покажи|как |код|сделай|создай|функци|цикл/.test(low)) return null;
+    const s = SNIPPETS.find(sn => sn.need.every(group => group.some(k => low.includes(k))));
+    if (!s) return null;
+    return s.title + ":\n\n```" + s.lang + "\n" + s.code + "\n```\n\nЕсли нужно что-то изменить, напиши, что именно.";
+  }
+
+  function knowledgeReply(text) {
+    const low = text.toLowerCase().replace(/ё/g, "е");
+    // Если просят код, это не вопрос про знания: пусть ответит блок кода
+    if (/напиши|создай|сделай|код|функци|программ|скрипт|файл|html|python|javascript/.test(low)) return null;
+    const words = simplify(text);
+    if (!words.length) return null;
+    const chem = /хим|элемент|символ|таблиц|менделеев/.test(low);
+    const listAsk = /какие|список|назови|перечисли|все\s|что\s+за/.test(low);
+    const catOf = id => FOOD_CATS.find(c => c.id === id);
+
+    const cat = FOOD_CATS.find(c => c.words.some(s => low.includes(s)));
+    if (cat && listAsk) {
+      const names = FOOD_DB.filter(f => f.cat === cat.id).map(f => f.name.toLowerCase()).join(", ");
+      return cat.title + ": " + names + ".\n\nНапиши название любого, и расскажу подробнее.";
+    }
+
+    const food = FOOD_DB.filter(f => words.some(w => f.words.some(s => matchWord(w, s))));
+    if (food.length) {
+      return food.slice(0, 3).map(f => f.name + " (" + catOf(f.cat).one + "). " + f.text).join("\n\n");
+    }
+
+    const found = new Set();
+    if (words.length <= 3 || chem) {
+      ELEMENTS.forEach(e => { if (words.some(w => e.words.some(s => matchWord(w, s)))) found.add(e); });
+    }
+    if (chem) {
+      const syms = low.length ? (text.match(/\b[A-Z][a-z]?\b/g) || []) : [];
+      ELEMENTS.forEach(e => { if (syms.includes(e.sym)) found.add(e); });
+    }
+    if (found.size) {
+      return [...found].slice(0, 3).map(e => e.name + " (" + e.sym + ", номер " + e.num + "). " + e.text).join("\n\n");
+    }
+    return null;
+  }
+
+  /* ================= Вопросы: что, как, зачем, почему, за что, да что ================= */
+  const LEAD_JUNK = ["ну", "а", "блин", "эй", "бро", "слушай", "короче", "вообще", "реально", "ладно", "так", "вот", "кстати", "слышь", "ой", "ага", "хм", "эм", "типа", "чел", "брат", "ну-ка"];
+  const Q_SYN = { "чё": "что", "че": "что", "чо": "что", "шо": "что", "почэму": "почему", "пачиму": "почему", "зачэм": "зачем", "нафиг": "нафига", "нахрен": "нахрена" };
+  const Q_WHAT = ["=что"], Q_HOW = ["=как", "каким"], Q_WHY = ["=почему", "=отчего", "=почто"];
+  const Q_PURPOSE = ["=зачем", "=нафига", "=нахрена", "=незачем"], Q_WHO = ["=кто", "=кого"];
+  const Q_OTHER = ["=где", "=когда", "=откуда", "=куда", "=сколько", "=какой", "=какая", "=какое", "=какие"];
+  const Q_FILLER_TOPIC = ["такое", "значит", "означает", "это", "ли", "то", "есть", "ты", "мне", "же", "вообще"];
+
+  function isQ(tok, list) { return !!tok && list.some(s => matchWord(tok, s)); }
+
+  function detectQuestion(text) {
+    let t = normWords(text).map(w => Q_SYN[w] || w);
+    while (t.length && LEAD_JUNK.includes(t[0])) t.shift();
+    if (!t.length) return null;
+    const [a, b] = t;
+    if (a === "да" && isQ(b, [...Q_WHAT, ...Q_HOW, "=ну"])) return { type: "exclaim", rest: [] };
+    if (a === "за" && isQ(b, Q_WHAT)) return { type: "za", rest: t.slice(2) };
+    if (isQ(a, Q_WHAT)) return { type: "what", rest: t.slice(1) };
+    if (isQ(a, Q_HOW)) return { type: "how", rest: t.slice(1) };
+    if (isQ(a, Q_WHY)) return { type: "why", rest: t.slice(1) };
+    if (a === "для" && b === "чего") return { type: "purpose", rest: t.slice(2) };
+    if (isQ(a, Q_PURPOSE)) return { type: "purpose", rest: t.slice(1) };
+    if (isQ(a, Q_WHO)) return { type: "who", rest: t.slice(1) };
+    if (isQ(a, Q_OTHER)) return { type: "other", rest: t.slice(1) };
+    return null;
+  }
+
+  const Q_NO_TOPIC = {
+    what: "Что именно? Напиши тему, например «что такое API» или «что такое морковь».",
+    how: "Как именно? Напиши, что нужно сделать, например «как написать цикл на python».",
+    why: "Почему — про что? Напиши тему, и постараюсь ответить по своей базе.",
+    purpose: "Зачем — что имеешь в виду? Напиши тему.",
+    za: "За что именно? Напиши, о чём речь.",
+    who: "Кто именно? Напиши имя или название.",
+    other: "Уточни, пожалуйста, о чём спрашиваешь."
+  };
+  const Q_EXCLAIM = [
+    "Да ничего, всё нормально. Я просто тебя слушаю. Что хотел?",
+    "Да ничего страшного, не переживай. О чём поговорим?",
+    "Ха, да ладно. Что случилось? Говори как есть."
+  ];
+
+  function lookupInfo(topic) {
+    const terms = findTerms(topic);
+    if (terms.length) return terms[0].name + " — " + terms[0].def;
+    return knowledgeReply(topic);
+  }
+
+  function questionReply(text) {
+    const q = detectQuestion(text);
+    if (!q) return null;
+    if (q.type === "exclaim") return pick(Q_EXCLAIM);
+    const topic = q.rest.filter(w => !Q_FILLER_TOPIC.includes(w)).join(" ").trim();
+    if (!topic) return Q_NO_TOPIC[q.type];
+    if (q.type === "how" && /сделат|написат|создат|собрат|запуст|установ|настро/.test(topic)) {
+      return "Могу дать готовый код. Напиши «напиши ...», например: «напиши HTML-счётчик», «напиши цикл на python» или «напиши функцию на js».";
+    }
+    const info = lookupInfo(topic);
+    if (!info) {
+      return "Про «" + topic + "» у меня пока нет нормальных знаний. Лучше всего я знаю код, еду (фрукты, овощи, корнеплоды, ягоды) и химические элементы. Спроси о них или попроси объяснить термин, например «что такое API».";
+    }
+    switch (q.type) {
+      case "how": return "По сути: " + info;
+      case "why": return "Точного «почему» у меня может не быть, но по теме: " + info;
+      case "purpose": return "Зачем это нужно: " + info;
+      case "za": return "Из того, что я знаю: " + info;
+      default: return info;
+    }
+  }
+
+  const DEFINE_RE = /что\s+(такое|значит|означает|это|за)|объясни|поясни|определени|значени[ея]|термин|понятие|расшифр|расскажи\s+(про|о)|в\s+чем\s+смысл/;
+  const PROG_HELP = "Могу объяснить термины программирования: переменные, функции, массивы, объекты, циклы, условия, классы, API, JSON, HTML, CSS, JavaScript, Python, git, сервер, фронтенд, бэкенд и многие другие. Напиши, например: «что такое API» или просто «цикл».";
+
+  function findTerms(text) {
+    const words = normWords(text);
+    return PROG_TERMS.filter(t => words.some(w => t.words.some(stem => matchWord(w, stem)))
+      || (t.words.some(stem => !stem.startsWith("=") && stem.includes(" ")) && hasPhrase(text, t.words.filter(x => x.includes(" ")))));
+  }
+
+  function hlsRespond(raw) {
+    const cmd = raw.trim().match(COMMAND_RE);
+    if (cmd) {
+      const rest = raw.trim().slice(cmd[0].length).trim();
+      if (!rest) return "Что сделать? Напиши задание после «сделай так, чтоб», например: «сделай так, чтоб файл счётчик появился».";
+      return hlsRespond(rest);
+    }
+    const text = raw.trim();
+    const t = text.toLowerCase();
+    const has = (...words) => words.some(w => t.includes(w));
+
+    const math = safeMath(text.replace(/[=?]/g, "").replace(/посчитай|сколько будет|сколько/gi, ""));
+    if (math !== null && text.length < 80) {
+      return `Получилось **${math}**.`;
+    }
+
+    const snip = snippetReply(text);
+    if (snip) return snip;
+    const kn = knowledgeReply(text);
+    if (kn) return kn;
+    // Термины программирования: объяснение, если спрашивают про термин или сообщение короткое
+    {
+      const low = text.toLowerCase().replace(/ё/g, "е");
+      const isCreate = /напиши|создай|сделай|покажи код|пример кода|файл/.test(low);
+      const asksDefine = DEFINE_RE.test(low);
+      const found = findTerms(text);
+      if (found.length && !isCreate && (asksDefine || normWords(text).length <= 3)) {
+        return found.slice(0, 3).map(t => t.name + " — " + t.def).join("\n\n");
+      }
+      if (/помощ|помоги|подскажи/.test(low) && /программ|код|разработ/.test(low)) return PROG_HELP;
+    }
+    if (has("код", "напиши", "функци", "скрипт", "программ", "html", "python", "javascript", "питон")) {
+      if (has("счётчик", "счетчик", "считалк")) return codeReply("counter");
+      if (has("калькулятор", "калькулят")) return codeReply("calc");
+      if (has("сортир", "sort")) return codeReply("python");
+      if (has("сумм", "массив", "функци", "javascript", "js")) return codeReply("jsfunc");
+      return "Могу сразу дать готовый код для такого: HTML-счётчик, HTML-калькулятор, JavaScript-функция или Python-сортировка. Напиши, что из этого нужно, или опиши задачу чуть подробнее: что должно получиться, на каком языке и для какого экрана.";
+    }
+
+    const intent = detectIntent(text);
+    if (intent === "greet") {
+      return pick(["Привет! Чем займёмся: поболтаем или напишем код?", "Здравствуй! Что сегодня делаем?", "Хей! Рад тебя видеть. О чём поговорим?"]);
+    }
+    if (intent === "howareyou") {
+      return pick(["Всё хорошо, спасибо. Работаю, ничего не устаёт. А у тебя как?", "Нормально! Готов помочь. Как твои дела?"]);
+    }
+    if (intent === "whoareyou") {
+      return "Я CodeHLS, на базе модели HLS-open:1.0. Я работаю прямо в этом приложении, поэтому знаю немного: умею поболтать, посчитать простые выражения, дать шаблоны кода и рассказать пару шуток. Настоящих знаний обо всём мире у меня нет, так что на сложные вопросы отвечу честно, что не знаю.";
+    }
+    if (intent === "help") {
+      return "Вот что я умею:\n- Поболтать и поддержать разговор\n- Посчитать: например, `125 * 4 + 10`\n- Дать код: HTML-счётчик, калькулятор, JavaScript-функцию, Python-сортировку, циклы, классы, fetch, git и другое\n- Рассказать про фрукты, овощи, корнеплоды, ягоды и химические элементы\n- Создать файл: счётчик, калькулятор, сортировку или текстовый файл\n- Рассказать шутку\n- Сказать текущее время и дату\n- Принять фото и файлы через кнопку «+» (текстовые файлы я могу прочитать, картинки пока нет)";
+    }
+    if (intent === "joke") return pick(JOKES);
+    if (intent === "time") {
+      return "Сейчас " + new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) + ".";
+    }
+    if (intent === "date") {
+      return "Сегодня " + new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + ".";
+    }
+    if (intent === "thanks") return pick(["Пожалуйста!", "Всегда рад помочь.", "Обращайся!"]);
+    if (intent === "bye") return pick(["Пока! Возвращайся, когда будет что обсудить.", "До встречи!"]);
+    if (intent === "sad") {
+      return "Жаль, что тебе сейчас так. Хочешь рассказать, что случилось? Иногда помогает просто выговориться.";
+    }
+    const qa = questionReply(text);
+    if (qa) return qa;
+    if (has("?")) {
+      return "Хороший вопрос, но я не уверен, что знаю ответ надёжно. Могу помочь с кодом, расчётами или просто поговорить. Попробуй переформулировать или спроси что-то из этого.";
+    }
+    return pick([
+      "Понял тебя. Расскажи подробнее, что именно нужно?",
+      "Интересно. Продолжай, я слушаю.",
+      "Не совсем уловил. Можешь написать чуть конкретнее?"
+    ]);
+  }
+
+  /* ================= Язык правил для своих моделей ================= */
+  // Каждая команда заканчивается знаком #:
+  //   User: Привет #
+  //   Bot: Здарова #
+  // Несколько строк Bot подряд дают варианты ответа.
+  // User: * # — ответ, когда ничего не подошло.
+  // Строки, начинающиеся с #, это комментарии.
+  const USER_RE = /^(user|юзер|пользователь)\s*:\s*(.*)$/i;
+  const BOT_RE  = /^(bot|бот)\s*(\(\s*random_variable\s*\))?\s*:\s*(.*)$/i;
+
+  function parseRules(src) {
+    const entries = [];
+    const errors = [];
+    let current = null;
+    const lines = String(src || "").split("\n");
+
+    lines.forEach((raw, i) => {
+      const n = i + 1;
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed.startsWith("#")) return;
+      if (!trimmed.endsWith("#")) {
+        errors.push(`Строка ${n}: команда должна заканчиваться знаком #`);
+        return;
+      }
+      const line = trimmed.slice(0, -1).trim();
+      if (!line) { errors.push(`Строка ${n}: пустая команда`); return; }
+
+      let m = line.match(USER_RE);
+      if (m) {
+        const triggers = m[2].split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+        if (!triggers.length) { errors.push(`Строка ${n}: после User: нужна фраза`); current = null; return; }
+        current = { triggers, answers: [], line: n };
+        entries.push(current);
+        return;
+      }
+
+      m = line.match(BOT_RE);
+      if (m) {
+        const isRandom = !!m[2];
+        const answer = m[3].trim();
+        if (!current) { errors.push(`Строка ${n}: Bot: должен идти после User:`); return; }
+        if (!answer) { errors.push(`Строка ${n}: после Bot: нужен ответ`); return; }
+        if (isRandom) {
+          // Bot(random_variable): вариант1; вариант2; вариант3 #
+          const variants = answer.split(";").map(s => s.trim()).filter(Boolean);
+          current.answers.push(...variants);
+        } else {
+          current.answers.push(answer);
+        }
+        return;
+      }
+
+      errors.push(`Строка ${n}: команда должна начинаться с User: или Bot:`);
+    });
+
+    const rules = [];
+    let fallback = null;
+    entries.forEach(e => {
+      if (!e.answers.length) { errors.push(`Строка ${e.line}: у User: нет ответа Bot:`); return; }
+      if (e.triggers.length === 1 && e.triggers[0] === "*") fallback = e.answers;
+      else rules.push({ triggers: e.triggers, answers: e.answers });
+    });
+
+    return { rules, fallback, errors };
+  }
+
+  function customRespond(model, text) {
+    const parsed = parseRules(model.rules);
+    const t = text.toLowerCase();
+    for (const r of parsed.rules) {
+      if (hasPhrase(text, r.triggers)) return pick(r.answers);
+    }
+    if (parsed.fallback) return pick(parsed.fallback);
+    if (model.inherit) return hlsRespond(text);
+    return "Я не знаю, что ответить на это.";
+  }
+
+  function respond(text) {
+    const m = getModel(settings.model);
+    if (m.builtin) return hlsRespond(text);
+    return customRespond(m, text);
+  }
+
+  /* ================= Вложения ================= */
+  const fmtSize = (n) => n < 1024 ? n + " Б" : n < 1048576 ? (n / 1024).toFixed(1) + " КБ" : (n / 1048576).toFixed(1) + " МБ";
+  const extOf = (name) => (name.split(".").pop() || "").toLowerCase();
+  const isTextFile = (f) => f.type.startsWith("text/") || TEXT_EXT.includes(extOf(f.name));
+
+  function readAsText(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsText(file, "utf-8");
+    });
+  }
+  // Уменьшаем фото, чтобы оно не занимало много места в хранилище браузера
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const max = 1024;
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * k);
+        c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Не удалось открыть фото")); };
+      img.src = url;
+    });
+  }
+
+  async function makeAttachment(file, kind) {
+    if (kind === "photo" && file.type.startsWith("image/")) {
+      return { kind: "image", name: file.name, size: file.size, dataUrl: await compressImage(file) };
+    }
+    const att = { kind: "file", name: file.name, size: file.size, text: null };
+    if (isTextFile(file) && file.size <= 300 * 1024) {
+      att.text = await readAsText(file);
+    }
+    if (file.type.startsWith("image/")) {
+      att.kind = "image";
+      att.dataUrl = await compressImage(file);
+    }
+    return att;
+  }
+
+  function attachmentsReply(atts) {
+    return atts.map(a => {
+      if (a.kind === "image") {
+        return `Получил фото «${a.name}». Картинки я пока не вижу, поэтому опиши словами, что на нём, и я помогу.`;
+      }
+      if (a.text !== null) {
+        const lines = a.text.split("\n");
+        const head = lines.slice(0, 40).join("\n");
+        const more = lines.length > 40 ? "\n\nЭто начало файла, полностью я его пока не разбираю." : "";
+        return `Файл «${a.name}» (${lines.length} строк). Вот начало:\n\n\`\`\`${extOf(a.name) || "text"}\n${head}\n\`\`\`${more}`;
+      }
+      return `Файл «${a.name}» (${fmtSize(a.size)}) получен. Я пока не умею читать такой формат, но могу помочь, если опишешь, что в нём.`;
+    }).join("\n\n");
+  }
+
+  // Стандартная модель создаёт файлы: шаблон кода или текст из запроса
+  function makeFileReply(text) {
+    const t = text.toLowerCase();
+    if (!/файл/.test(t)) return null;
+    let key = null;
+    if (/счётчик|счетчик|считалк/.test(t)) key = "counter";
+    else if (/калькулят/.test(t)) key = "calc";
+    else if (/сортир|sort/.test(t)) key = "python";
+    else if (/функци|javascript|\bjs\b/.test(t)) key = "jsfunc";
+    if (key) {
+      const names = { counter: "counter.html", calc: "calculator.html", python: "sort.py", jsfunc: "sum.js" };
+      const name = names[key];
+      const content = CODE_TEMPLATES[key].code;
+      return {
+        text: `Готово, файл **${name}** ниже. Открой превью или скачай.`,
+        files: [{ name, content, type: name.endsWith(".html") ? "text/html" : "text/plain" }]
+      };
+    }
+    const content = text.replace(/^.*?файл\S*\s*/i, "").trim() || text;
+    return {
+      text: "Готово, текстовый файл **заметка.txt** ниже. Открой превью или скачай.",
+      files: [{ name: "заметка.txt", content, type: "text/plain" }]
+    };
+  }
+
+  function buildReply(text, atts) {
+    const parts = [];
+    if (atts.length) parts.push(attachmentsReply(atts));
+    if (text) parts.push(respond(text));
+    return parts.join("\n\n");
+  }
+
+  /* ================= Копирование ================= */
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* пробуем запасной способ */ }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  /* ================= Данные: несколько чатов ================= */
+  const $ = (id) => document.getElementById(id);
+  const chatEl = $("chat"), input = $("input"), sendBtn = $("send");
+
+  function newChat(messages = []) {
+    return {
+      id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      title: NEW_TITLE,
+      messages,
+      created: Date.now()
+    };
+  }
+  function autoTitle(chat) {
+    const first = chat.messages.find(m => m.role === "user");
+    if (first) {
+      const s = (first.content || (first.attachments?.[0]?.name) || "").replace(/\s+/g, " ").trim();
+      if (s) chat.title = s.length > 32 ? s.slice(0, 32) + "…" : s;
+    }
+  }
+
+  function loadChats() {
+    let list = null;
+    try { list = JSON.parse(localStorage.getItem("codehls_chats") || "null"); } catch (e) { list = null; }
+    if (!Array.isArray(list) || list.length === 0) {
+      let old = [];
+      try { old = JSON.parse(localStorage.getItem("codehls_history") || "[]"); } catch (e) { old = []; }
+      const chat = newChat(old.map(m => ({ role: m.role, content: m.content, fb: m.fb || null })));
+      if (old.length) autoTitle(chat);
+      list = [chat];
+    }
+    return list;
+  }
+
+  let chats = loadChats();
+  let activeId = localStorage.getItem("codehls_active");
+  if (!chats.find(c => c.id === activeId)) activeId = chats[0].id;
+  let busy = false;
+  let typingTimer = null;
+  let pendingChat = null;
+  let pendingTyping = null;
+  let pendingAtts = [];
+
+  const active = () => chats.find(c => c.id === activeId);
+
+  function saveAll() {
+    try {
+      localStorage.setItem("codehls_chats", JSON.stringify(chats));
+    } catch (e) {
+      // Места мало: убираем картинки из старых сообщений, оставляя последние
+      chats.forEach(c => c.messages.forEach((m, i) => {
+        if (i < c.messages.length - 4 && m.attachments) {
+          m.attachments = m.attachments.map(a => ({ ...a, dataUrl: undefined }));
+        }
+      }));
+      try { localStorage.setItem("codehls_chats", JSON.stringify(chats)); } catch (e2) { /* ничего не поделать */ }
+    }
+    localStorage.setItem("codehls_active", activeId);
+  }
+
+  let settings = JSON.parse(localStorage.getItem("codehls_settings") || "{}");
+  // Миграция: раньше выбор модели хранился по имени
+  if (!settings.model || settings.model === "HLS-open:1.0") settings.model = HLS_ID;
+  function saveSettings(obj) {
+    settings = { ...settings, ...obj };
+    localStorage.setItem("codehls_settings", JSON.stringify(settings));
+  }
+
+  /* ================= Разметка ================= */
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function highlight(code) {
+    let out = escapeHtml(code);
+    const tokens = [];
+    out = out.replace(/(\/\/.*|#.*|\/\*[\s\S]*?\*\/)/g, (m) => { tokens.push(`<span class="com">${m}</span>`); return `\u0001${tokens.length - 1}\u0002`; });
+    out = out.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)/g, (m) => { tokens.push(`<span class="str">${m}</span>`); return `\u0001${tokens.length - 1}\u0002`; });
+    out = out.replace(/\b(\d+(\.\d+)?)\b/g, '<span class="num">$1</span>');
+    out = out.replace(/\b(function|const|let|var|return|if|else|for|while|class|import|from|export|def|async|await|try|catch|new|true|false|null|None|True|False|print|public|private|void|int|str|switch|case|break|continue)\b/g, '<span class="kw">$1</span>');
+    out = out.replace(/\b([a-zA-Z_]\w*)(?=\()/g, '<span class="fn">$1</span>');
+    out = out.replace(/\u0001(\d+)\u0002/g, (_, i) => tokens[+i]);
+    return out;
+  }
+  function renderText(text) {
+    const parts = text.split(/```(\w*)\n?([\s\S]*?)```/g);
+    let html = "";
+    for (let i = 0; i < parts.length; i++) {
+      if (i % 3 === 0) {
+        let t = escapeHtml(parts[i]);
+        t = t.replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+        html += t;
+      } else if (i % 3 === 1) {
+        const lang = parts[i] || "code";
+        const code = parts[i + 1];
+        const id = "c" + Math.random().toString(36).slice(2, 8);
+        html += `<div class="codeblock"><div class="codebar"><span>${escapeHtml(lang)}</span><button class="copybtn" data-copy="${id}">${ICONS.copy}<span>Копировать</span></button></div><pre id="${id}">${highlight(code)}</pre></div>`;
+        i++;
+      }
+    }
+    return html;
+  }
+
+  function attachmentsHtml(atts) {
+    if (!atts || !atts.length) return "";
+    return `<div class="atts">` + atts.map(a => a.kind === "image" && a.dataUrl
+      ? `<img class="att-img" src="${a.dataUrl}" alt="${escapeHtml(a.name)}">`
+      : `<div class="att-file">${ICONS.file}<span>${escapeHtml(a.name)}</span></div>`
+    ).join("") + `</div>`;
+  }
+
+  function actionsHtml(idx, fb) {
+    return `<div class="actions" data-idx="${idx}">
+      <button class="act ${fb === "like" ? "on" : ""}" data-act="like" title="Нравится" aria-label="Нравится">${ICONS.like}</button>
+      <button class="act ${fb === "dislike" ? "on" : ""}" data-act="dislike" title="Не нравится" aria-label="Не нравится">${ICONS.dislike}</button>
+      <button class="act" data-act="copy" title="Копировать" aria-label="Копировать">${ICONS.copy}</button>
+    </div>`;
+  }
+
+  function fileCardsHtml(files) {
+    return `<div class="fcards">` + files.map((f, i) => {
+      const preview = /html$/i.test(f.name)
+        ? `<div class="fprev"><iframe sandbox="allow-scripts" srcdoc="${escapeHtml(f.content).replace(/"/g, "&quot;")}"></iframe></div>`
+        : `<pre class="fpre">${escapeHtml(f.content.split("\n").slice(0, 12).join("\n"))}</pre>`;
+      return `<div class="fcard">${preview}<div class="fbar">
+        <span class="fname">${ICONS.file}<span>${escapeHtml(f.name)}</span></span>
+        <a class="flink" data-fi="${i}" target="_blank" rel="noopener">Открыть</a>
+        <a class="flink" data-fi="${i}" data-dl="1">Скачать</a>
+      </div></div>`;
+    }).join("") + `</div>`;
+  }
+  function bindFileLinks(wrap, files) {
+    wrap.querySelectorAll(".flink").forEach(a => {
+      const f = files[+a.dataset.fi];
+      if (!f) return;
+      const url = URL.createObjectURL(new Blob([f.content], { type: /html$/i.test(f.name) ? "text/html;charset=utf-8" : "text/plain;charset=utf-8" }));
+      a.href = url;
+      if (a.dataset.dl) a.download = f.name;
+    });
+  }
+
+  function addMessage(role, text, extraClass = "", idx = null, fb = null, atts = null, files = null) {
+    const wrap = document.createElement("div");
+    wrap.className = `msg ${role} ${extraClass}`.trim();
+    if (role === "user" && atts && atts.length) wrap.insertAdjacentHTML("beforeend", attachmentsHtml(atts));
+    if (text) {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.innerHTML = role === "bot" ? renderText(text) : escapeHtml(text);
+      wrap.appendChild(bubble);
+    }
+    if (role === "bot" && files && files.length) {
+      wrap.insertAdjacentHTML("beforeend", fileCardsHtml(files));
+      bindFileLinks(wrap, files);
+    }
+    if (role === "bot" && idx !== null && !extraClass.includes("error")) {
+      wrap.insertAdjacentHTML("beforeend", actionsHtml(idx, fb));
+    }
+    chatEl.appendChild(wrap);
+    scrollDown();
+    return wrap;
+  }
+  function scrollDown() { chatEl.scrollTop = chatEl.scrollHeight; }
+
+  function renderChat() {
+    const chat = active();
+    $("chatTitle").textContent = chat.title;
+    chatEl.innerHTML = "";
+    if (chat.messages.length === 0) {
+      const e = document.createElement("div");
+      e.className = "empty";
+      e.innerHTML = `<h2>Чем займёмся?</h2>
+        <div>Можно поболтать или написать код.</div>
+        <div class="chips">
+          <button class="chip" data-prompt="Расскажи шутку">Расскажи шутку</button>
+          <button class="chip" data-prompt="Напиши HTML-счётчик с кнопкой">HTML-счётчик</button>
+          <button class="chip" data-prompt="Сколько будет 125 * 4 + 10">Посчитать</button>
+        </div>`;
+      chatEl.appendChild(e);
+    } else {
+      chat.messages.forEach((m, i) => {
+        if (m.role === "user") addMessage("user", m.content, "", null, null, m.attachments);
+        else addMessage("bot", m.content, "", i, m.fb, null, m.files || null);
+      });
+    }
+    scrollDown();
+  }
+
+  /* ================= Отправка ================= */
+  function send(textOverride) {
+    const text = (textOverride ?? input.value).trim();
+    if ((!text && pendingAtts.length === 0) || busy) return;
+
+    const chat = active();
+    const emptyEl = chatEl.querySelector(".empty");
+    if (emptyEl) emptyEl.remove();
+
+    const atts = pendingAtts;
+    pendingAtts = [];
+    renderPending();
+    closeAttachMenu();
+
+    input.value = ""; autoGrow();
+    const userMsg = { role: "user", content: text };
+    if (atts.length) userMsg.attachments = atts;
+    chat.messages.push(userMsg);
+    if (chat.title === NEW_TITLE) autoTitle(chat);
+    saveAll();
+    $("chatTitle").textContent = chat.title;
+    addMessage("user", text, "", null, null, atts);
+
+    const typing = document.createElement("div");
+    typing.className = "typing";
+    typing.innerHTML = "CodeHLS печатает<span>.</span><span>.</span><span>.</span>";
+    chatEl.appendChild(typing); scrollDown();
+
+    busy = true; setBusy(true);
+    pendingChat = chat;
+    pendingTyping = typing;
+    const delay = 400 + Math.min((text.length + atts.length * 80) * 10, 1000);
+    typingTimer = setTimeout(() => {
+      typing.remove();
+      const made = (!atts.length && getModel(settings.model).builtin) ? makeFileReply(text) : null;
+      const reply = made ? made.text : buildReply(text, atts);
+      const files = made ? made.files : null;
+      chat.messages.push({ role: "assistant", content: reply, fb: null, files });
+      saveAll();
+      if (activeId === chat.id) addMessage("bot", reply, "", chat.messages.length - 1, null, null, files);
+      busy = false; setBusy(false);
+      typingTimer = null; pendingChat = null; pendingTyping = null;
+    }, delay);
+  }
+
+  function stop() {
+    if (!typingTimer) return;
+    clearTimeout(typingTimer);
+    typingTimer = null;
+    if (pendingTyping) pendingTyping.remove();
+    if (pendingChat && pendingChat.id === activeId) addMessage("bot", "(остановлено)", "error");
+    pendingChat = null; pendingTyping = null;
+    busy = false; setBusy(false);
+  }
+
+  function setBusy(b) {
+    sendBtn.innerHTML = b ? ICONS.stop : ICONS.send;
+    sendBtn.classList.toggle("stop", b);
+  }
+
+  function autoGrow() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 140) + "px";
+  }
+
+  /* ================= Прикрепление ================= */
+  function renderPending() {
+    const box = $("pending");
+    box.innerHTML = "";
+    pendingAtts.forEach((a, i) => {
+      const el = document.createElement("div");
+      el.className = "pend";
+      el.innerHTML = (a.kind === "image" && a.dataUrl
+        ? `<img src="${a.dataUrl}" alt="">`
+        : `<span class="pname" style="padding-left:8px">${escapeHtml(a.name)}</span>`)
+        + `<button class="pdel" data-i="${i}" aria-label="Убрать">${ICONS.x}</button>`;
+      box.appendChild(el);
+    });
+  }
+
+  function openAttachMenu() {
+    $("attachMenu").classList.add("open");
+    $("plusBtn").classList.add("open");
+  }
+  function closeAttachMenu() {
+    $("attachMenu").classList.remove("open");
+    $("plusBtn").classList.remove("open");
+  }
+
+  async function onPicked(files, kind) {
+    for (const f of Array.from(files)) {
+      try {
+        pendingAtts.push(await makeAttachment(f, kind));
+      } catch (e) {
+        alert("Не получилось прикрепить «" + f.name + "»");
+      }
+    }
+    renderPending();
+  }
+
+  $("plusBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if ($("attachMenu").classList.contains("open")) closeAttachMenu(); else openAttachMenu();
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#attachWrap")) closeAttachMenu();
+  });
+  $("attachMenu").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pick]");
+    if (!b) return;
+    closeAttachMenu();
+    $(b.dataset.pick === "photo" ? "photoInput" : "fileInput").click();
+  });
+  $("photoInput").addEventListener("change", (e) => { onPicked(e.target.files, "photo"); e.target.value = ""; });
+  $("fileInput").addEventListener("change", (e) => { onPicked(e.target.files, "file"); e.target.value = ""; });
+  $("pending").addEventListener("click", (e) => {
+    const b = e.target.closest(".pdel");
+    if (!b) return;
+    pendingAtts.splice(+b.dataset.i, 1);
+    renderPending();
+  });
+
+  /* ================= Список чатов ================= */
+  function renderList() {
+    const list = $("chatList");
+    list.innerHTML = "";
+    chats.slice().reverse().forEach(c => {
+      const row = document.createElement("div");
+      row.className = "chatitem" + (c.id === activeId ? " active" : "");
+      row.dataset.id = c.id;
+      row.innerHTML = `<span class="name" data-act="open">${escapeHtml(c.title)}</span>
+        <button class="ci-act" data-act="rename" title="Переименовать" aria-label="Переименовать">${ICONS.pencil}</button>
+        <button class="ci-act del" data-act="delete" title="Удалить" aria-label="Удалить">${ICONS.trash}</button>`;
+      list.appendChild(row);
+    });
+  }
+
+  function openDrawer() {
+    renderList();
+    $("drawer").classList.add("open");
+    $("drawerOverlay").classList.add("open");
+  }
+  function closeDrawer() {
+    $("drawer").classList.remove("open");
+    $("drawerOverlay").classList.remove("open");
+  }
+
+  function switchTo(id) {
+    if (id === activeId) return;
+    activeId = id;
+    pendingAtts = [];
+    renderPending();
+    saveAll();
+    renderChat();
+  }
+
+  function createChat() {
+    const c = newChat();
+    chats.push(c);
+    activeId = c.id;
+    pendingAtts = [];
+    renderPending();
+    saveAll();
+    renderChat();
+    renderList();
+  }
+
+  function renameChat(id) {
+    const c = chats.find(x => x.id === id);
+    if (!c) return;
+    const name = prompt("Новое название чата", c.title);
+    if (name === null) return;
+    const clean = name.trim();
+    if (!clean) return;
+    c.title = clean.slice(0, 60);
+    saveAll();
+    renderList();
+    if (id === activeId) $("chatTitle").textContent = c.title;
+  }
+
+  function deleteChat(id) {
+    const c = chats.find(x => x.id === id);
+    if (!c) return;
+    if (!confirm(`Удалить чат «${c.title}»?`)) return;
+    if (busy && pendingChat && pendingChat.id === id) stop();
+    chats = chats.filter(x => x.id !== id);
+    if (chats.length === 0) chats.push(newChat());
+    if (activeId === id) activeId = chats[chats.length - 1].id;
+    saveAll();
+    renderChat();
+    renderList();
+  }
+
+  /* ================= Настройки и модели ================= */
+  let editingId = null;
+
+  function renderModelList() {
+    const box = $("modelList");
+    box.innerHTML = "";
+    allModels().forEach(m => {
+      const row = document.createElement("div");
+      row.className = "modelrow" + (m.id === settings.model ? " sel" : "");
+      row.dataset.id = m.id;
+      row.innerHTML = `<div class="radio"></div>
+        <div class="mname" data-act="select">${escapeHtml(m.name)}${m.builtin ? ' <span class="mtag">стандарт</span>' : ""}</div>
+        ${m.builtin ? `<button class="mini txt" data-act="view" title="Посмотреть правила" aria-label="Посмотреть правила">Правила</button>` : `<button class="mini" data-act="edit" title="Изменить" aria-label="Изменить">${ICONS.pencil}</button>
+        <button class="mini del" data-act="delete" title="Удалить" aria-label="Удалить">${ICONS.trash}</button>`}`;
+      box.appendChild(row);
+    });
+  }
+
+  function openSettings() {
+    renderModelList();
+    $("overlay").classList.add("open");
+  }
+  function closeSettings() { $("overlay").classList.remove("open"); }
+
+  // Описание правил стандартной модели, только для просмотра
+  function buildHlsRulesText() {
+    return [
+      "# Стандартная модель HLS-open:1.0 (только просмотр, изменить нельзя)",
+      "",
+      "# Приветствия: ответ выбирается случайно из нескольких вариантов",
+      "Понимает по смыслу: порядок слов, регистр, опечатки и окончания не важны",
+      "Примеры приветствий: " + GREETINGS.join(", "),
+      "Ответы: Привет! Чем займёмся: поболтаем или напишем код? / Здравствуй! Что сегодня делаем? / Хей! Рад тебя видеть. О чём поговорим?",
+      "",
+      "# Математика: выражение из цифр и знаков + - * / ( ) %, например 125 * 4 + 10 → результат",
+      "",
+      "# Код: нужны слово «код», «напиши», «функция», «скрипт», «программа», «html», «python» или «javascript»",
+      "Счётчик → HTML-счётчик",
+      "Калькулятор → HTML-калькулятор",
+      "Сортировка, sort → Python-сортировка",
+      "Сумма, массив, функция, js → JavaScript-функция",
+      "Иначе → подсказка, какой код можно получить",
+      "",
+      "# Файлы: слово «файл» в запросе",
+      "Счётчик / калькулятор / сортировка / функция → counter.html, calculator.html, sort.py, sum.js",
+      "Иначе → заметка.txt с текстом запроса",
+      "",
+      "# Термины программирования: объясняю определения (переменная, функция, массив, класс, API, JSON, git и др.)",
+      "Термины: " + PROG_TERMS.map(t => t.name).join(", "),
+      "",
+      "# Остальные темы",
+      "Как дела → ответ о самочувствии",
+      "Кто ты / что ты / как тебя зовут → представление",
+      "Что умеешь / помощь / команды / что можешь → список возможностей",
+      "Шутка / анекдот / смешно → одна из трёх шуток",
+      "Время / который час → текущее время",
+      "Дата / какое число / какой день → сегодняшняя дата",
+      "Спасибо / благодарю → благодарность в ответ",
+      "Пока / до свидания / увидимся → прощание",
+      "Грустно / устал / плохо / тяжело / одиноко → поддержка и вопрос, что случилось",
+      "Вопрос с «?» → честный ответ, что надёжного ответа нет",
+      "Иначе → уточнение, что нужно"
+    ].join("\n");
+  }
+
+  function setViewMode(on) {
+    $("mName").readOnly = on;
+    $("mRules").readOnly = on;
+    $("mInherit").disabled = on;
+    $("mSave").style.display = on ? "none" : "";
+    $("mCancel").textContent = on ? "Закрыть" : "Отмена";
+  }
+
+  function openRulesView() {
+    setViewMode(true);
+    $("editorTitle").textContent = "Правила HLS-open:1.0";
+    $("mName").value = HLS_MODEL.name;
+    $("mRules").value = buildHlsRulesText();
+    $("mInherit").checked = false;
+    $("mErr").classList.remove("show");
+    $("mErr").textContent = "";
+    $("editorWrap").classList.add("open");
+  }
+
+  function openEditor(id) {
+    setViewMode(false);
+    editingId = id;
+    const m = id ? customModels.find(x => x.id === id) : null;
+    $("editorTitle").textContent = m ? "Изменить модель" : "Новая модель";
+    $("mName").value = m ? m.name : "";
+    $("mRules").value = m ? m.rules : "# приветствие\nUser: привет, здравствуй #\nBot: Привет! #\nBot: Здравствуй! #\nUser: * #\nBot: Не понял, скажи иначе. #\n";
+    $("mInherit").checked = m ? !!m.inherit : true;
+    $("mErr").classList.remove("show");
+    $("mErr").textContent = "";
+    $("editorWrap").classList.add("open");
+  }
+  function closeEditor() { setViewMode(false); $("editorWrap").classList.remove("open"); }
+
+  // При Enter ставим # в конце только что написанной команды и переходим на новую строку
+  $("mRules").addEventListener("input", (e) => {
+    const ta = e.target;
+    if (e.inputType !== "insertLineBreak" && e.inputType !== "insertText" && e.inputType !== undefined) return;
+    const pos = ta.selectionStart;
+    if (pos < 1 || ta.value[pos - 1] !== "\n") return;
+    const before = ta.value.slice(0, pos - 1);
+    const lineStart = before.lastIndexOf("\n") + 1;
+    const prevLine = before.slice(lineStart);
+    const t = prevLine.trim();
+    if (!t || t.startsWith("#") || t.endsWith("#")) return;
+    const newBefore = before.slice(0, lineStart) + prevLine.replace(/\s+$/, "") + " #";
+    const after = ta.value.slice(pos);
+    ta.value = newBefore + "\n" + after;
+    const caret = newBefore.length + 1;
+    ta.setSelectionRange(caret, caret);
+  });
+
+  function saveEditor() {
+    const name = $("mName").value.trim();
+    const rules = $("mRules").value;
+    const inherit = $("mInherit").checked;
+    const errs = [];
+    if (!name) errs.push("Укажи название модели");
+    if (name.toLowerCase() === HLS_MODEL.name.toLowerCase()) errs.push("Это название занято стандартной моделью");
+    const parsed = parseRules(rules);
+    errs.push(...parsed.errors);
+    if (!parsed.rules.length && !parsed.fallback && !inherit) errs.push("Добавь хотя бы одну команду или включи запасной ответ");
+    if (errs.length) {
+      $("mErr").textContent = errs.join("\n");
+      $("mErr").classList.add("show");
+      return;
+    }
+    if (editingId) {
+      const m = customModels.find(x => x.id === editingId);
+      if (m) Object.assign(m, { name, rules, inherit });
+    } else {
+      const m = { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, rules, inherit };
+      customModels.push(m);
+      saveSettings({ model: m.id });
+    }
+    saveCustomModels();
+    closeEditor();
+    renderModelList();
+  }
+
+  function deleteModel(id) {
+    const m = customModels.find(x => x.id === id);
+    if (!m) return;
+    if (!confirm(`Удалить модель «${m.name}»?`)) return;
+    customModels = customModels.filter(x => x.id !== id);
+    saveCustomModels();
+    if (settings.model === id) saveSettings({ model: HLS_ID });
+    renderModelList();
+  }
+
+  $("modelList").addEventListener("click", (e) => {
+    const row = e.target.closest(".modelrow");
+    if (!row) return;
+    const id = row.dataset.id;
+    const actEl = e.target.closest("[data-act]");
+    const kind = actEl ? actEl.dataset.act : "select";
+    if (kind === "select") {
+      saveSettings({ model: id });
+      renderModelList();
+    } else if (kind === "view") {
+      openRulesView();
+    } else if (kind === "edit") {
+      openEditor(id);
+    } else if (kind === "delete") {
+      deleteModel(id);
+    }
+  });
+  $("newModelBtn").onclick = () => openEditor(null);
+  $("mCancel").onclick = closeEditor;
+  $("mSave").onclick = saveEditor;
+  $("editorWrap").addEventListener("click", (e) => { if (e.target === $("editorWrap")) closeEditor(); });
+  $("settingsBtn").onclick = openSettings;
+  $("closeSettings").onclick = closeSettings;
+  $("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) closeSettings(); });
+
+  /* ================= События ================= */
+  sendBtn.addEventListener("click", () => { if (busy) stop(); else send(); });
+  input.addEventListener("input", autoGrow);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && window.innerWidth > 700) {
